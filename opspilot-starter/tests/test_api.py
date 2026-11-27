@@ -1,5 +1,8 @@
 from fastapi.testclient import TestClient
+from mcp import Client
 from app.api import app
+from app import mcp_client
+from app.mcp_server import mcp
 
 
 def test_health():
@@ -11,6 +14,7 @@ def test_health():
 def test_chat_returns_routing_trace(monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     monkeypatch.delenv("OPENROUTER_MODEL", raising=False)
+    monkeypatch.setattr(mcp_client, "Client", lambda *_args, **_kwargs: Client(mcp))
 
     response = TestClient(app).post(
         "/chat", json={"question": "Why is my pod OOMKilled and restarting?"}

@@ -75,8 +75,6 @@ the model read unrelated material. Every non-empty retrieved answer appends
 the exact source URLs used. A question with no matching chunks has no source to
 cite and returns the existing no-documentation message.
 
-## Demo commands
-
 ## Day 3 workflow routing
 
 ```mermaid
@@ -96,6 +94,48 @@ which is the only workflow node that calls the LLM module. There is no agent
 loop: each request makes exactly one routing choice. `trace_steps` in `/chat`
 shows the nodes that ran, for example `router:diagnose`,
 `diagnose:retrieved_evidence`, and `answer:completed`.
+
+## Day 4: retrieval through MCP
+
+Before Day 4, the graph called the local search function directly:
+
+```mermaid
+flowchart LR
+    A[Question] --> R[Router]
+    R --> K[Knowledge or diagnose node]
+    K --> P[Direct search_docs Python call]
+    P --> C[Local Kubernetes corpus]
+    C --> Z[Answer with source URLs]
+```
+
+Now both routes call the separate MCP server using the installed MCP client and
+Streamable HTTP. The server's `search_runbooks` tool uses the same BM25 retriever:
+
+```mermaid
+flowchart LR
+    A[Question] --> R[Router]
+    R --> K[Knowledge or diagnose node]
+    K --> M[MCP client: search_runbooks]
+    M --> S[Local MCP server]
+    S --> P[BM25 search_docs]
+    P --> C[Local Kubernetes corpus]
+    C --> Z[Answer with source URLs]
+```
+
+The MCP server also exposes `create_ticket`. Approval still happens through the
+API, and the ticket business function checks approval again. MCP is a protocol
+boundary, not user authentication. If the MCP server is down or returns an
+invalid search result, chat fails visibly; it does not silently read the corpus
+directly. Start both local servers before calling `/chat` or approving a ticket.
+
+With MCP 2.3.0, an actual search call looked like
+`search_runbooks({"query":"OOMKilled memory"})`; the response had
+`is_error=false` and a result whose first URL was
+`https://kubernetes.io/docs/tasks/configure-pod-container/assign-memory-resource/`.
+An actual `create_ticket` call for an unapproved draft returned `is_error=true`.
+After approval, repeated calls returned the same ticket result.
+
+## Demo commands
 
 ### 1. Health
 
@@ -153,10 +193,11 @@ Calling the same approval twice should not create duplicate tickets.
 
 - BM25 retrieval is word based, not embeddings/hybrid/vector search.
 - Ticket approval uses a demo code, not Entra ID or real authorization.
-- The LangGraph graph currently classifies but does not route differently by intent.
-  Extend with conditional edges during Day 3.
+- Keyword routing uses separate knowledge and diagnosis paths, but diagnosis
+  still retrieves documentation rather than inspecting live cluster logs.
 - The starter is not yet fully wired to A2A; use the official A2A Python SDK on Day 5.
 - No production-grade auth, telemetry, centralized logging or deployed scaling yet.
 - Published docs must be reviewed for usage rights, accuracy and change over time.
-- Run and verify MCP API details with installed SDK version; code was syntax checked
-  but its external SDK dependencies could not be installed in the build environment.
+- MCP 2.3.0 protocol tests and real Streamable HTTP discovery, search, approval
+  rejection, and ticket retry were verified locally. The demo binds MCP only to
+  127.0.0.1 and uses a shared demo approval code, not production authorization.

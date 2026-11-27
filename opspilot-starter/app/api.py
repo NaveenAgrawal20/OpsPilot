@@ -27,10 +27,10 @@ def health() -> dict:
 
 
 @app.post("/chat")
-def chat(request: Question) -> dict:
+async def chat(request: Question) -> dict:
     # Lazy import leaves /health testable without an installed agent SDK.
     from .workflow import graph
-    state = graph.invoke({"question": request.question})
+    state = await graph.ainvoke({"question": request.question})
     return {"intent": state["intent"], "answer": state["answer"],
             "sources": [{"title": p["title"], "url": p["url"]} for p in state["sources"]],
             "trace_steps": state["trace_steps"]}

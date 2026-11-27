@@ -5,8 +5,9 @@ from typing import Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from .knowledge import format_citations, search_docs
+from .knowledge import format_citations
 from .llm import generate_answer
+from .mcp_client import search_runbooks
 
 
 DIAGNOSIS_KEYWORDS = ("crash", "error", "failing", "oomkilled", "restart", "imagepull")
@@ -36,17 +37,17 @@ def choose_path(state: AgentState) -> Literal["knowledge", "diagnose"]:
     return state["intent"]
 
 
-def knowledge(state: AgentState) -> dict:
+async def knowledge(state: AgentState) -> dict:
     """Retrieve documentation for a general how-to or reference question."""
     return {
-        "sources": search_docs(state["question"]),
+        "sources": await search_runbooks(state["question"]),
         "trace_steps": add_trace(state, "knowledge:retrieved_sources"),
     }
 
 
-def diagnose(state: AgentState) -> dict:
+async def diagnose(state: AgentState) -> dict:
     """Retrieve diagnostic evidence and record whether a diagnosis can be grounded."""
-    sources = search_docs(state["question"])
+    sources = await search_runbooks(state["question"])
     diagnosis = (
         "Diagnostic evidence retrieved; answer only from the cited sources."
         if sources else "No diagnostic evidence was found for this question."

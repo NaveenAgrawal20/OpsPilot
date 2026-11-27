@@ -68,3 +68,23 @@ No matching documents return a clear no-documentation message. A broken corpus
 lookup raises its error instead of pretending the request worked.
 
 Why: the demo should be honest about missing evidence and broken dependencies.
+
+## Day 4 changes
+
+The graph's `knowledge` and `diagnose` steps now ask the separate local MCP
+server to search runbooks. Previously they called `search_docs()` directly.
+The MCP server still uses the same BM25 search function and cached Kubernetes
+documents. `/chat` now waits for the asynchronous graph so the MCP client can
+use real Streamable HTTP. Ticket creation already used MCP and still requires
+an approved draft.
+
+We chose to let MCP failures surface instead of quietly falling back to a
+direct Python search. That makes the demo truthful: if the tool server is down,
+the integration is down. The client also checks the returned passage fields
+before passing them to the answer step. This adds a local process dependency,
+but demonstrates a reusable tool boundary for both search and tickets.
+
+Tests use the real MCP client against an in-process server so they run without
+external Internet access. A separate local HTTP server integration test checks
+tool discovery, search, blocked unapproved ticket creation, approved ticket
+creation, and retry returning the same result.
